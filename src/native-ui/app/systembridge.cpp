@@ -1,4 +1,5 @@
 #include "systembridge.h"
+#include "backendlocator.h"
 
 #include <QDir>
 #include <QFileInfo>
@@ -32,32 +33,13 @@ SystemBridge::~SystemBridge()
 
 void SystemBridge::resolveBackend()
 {
-    const QString explicitBackend = qEnvironmentVariable("OMNISTORE_BACKEND").trimmed();
-    if (!explicitBackend.isEmpty()) {
-        m_backendProgram = explicitBackend;
-        m_workingDirectory = QFileInfo(explicitBackend).absolutePath();
+    const BackendCommand command = BackendLocator::locate();
+    if (command.valid()) {
+        m_backendProgram = command.program;
+        m_backendPrefixArguments = command.prefixArguments;
+        m_workingDirectory = command.workingDirectory;
         return;
     }
-
-    const QString bundled = QStringLiteral("/opt/omnistore/backends/python_server");
-    if (QFileInfo(bundled).isExecutable()) {
-        m_backendProgram = bundled;
-        m_workingDirectory = QStringLiteral("/opt/omnistore");
-        return;
-    }
-
-#ifdef OMNISTORE_SOURCE_ROOT
-    const QString root = QString::fromUtf8(OMNISTORE_SOURCE_ROOT);
-    const QString script = QDir(root).absoluteFilePath(QStringLiteral("python/main.py"));
-    if (QFileInfo(script).isFile()) {
-        m_backendProgram = qEnvironmentVariable("OMNISTORE_PYTHON").trimmed();
-        if (m_backendProgram.isEmpty())
-            m_backendProgram = QStringLiteral("/usr/bin/python3");
-        m_backendPrefixArguments = {script};
-        m_workingDirectory = root;
-        return;
-    }
-#endif
     m_errorMessage = tr("OmniStore backend is unavailable.");
 }
 

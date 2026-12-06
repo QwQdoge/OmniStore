@@ -44,7 +44,8 @@ QStringList bundledCandidates(const QString &applicationDir)
         dir.absoluteFilePath(QStringLiteral("backends/") + name),                 // Windows / portable
         dir.absoluteFilePath(QStringLiteral("../Resources/backends/") + name),    // macOS .app bundle
         dir.absoluteFilePath(QStringLiteral("../backends/") + name),              // Linux bundle layout
-        QStringLiteral("/opt/omnistore/backends/") + name,                         // MeoArch package
+        QStringLiteral("/usr/lib/omnistore/backends/") + name,                     // MeoArch repo package
+        QStringLiteral("/opt/omnistore/backends/") + name,                         // Legacy Arch package
     };
 }
 
