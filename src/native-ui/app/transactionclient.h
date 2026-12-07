@@ -115,7 +115,7 @@ private:
     void onTransportConnected();
     void onTransportDisconnected();
     void onTransportError();
-    void spawnDaemon();
+    void spawnDaemon(bool fallback = false);
     QString tcpFilePath() const;
     QTimer m_pollTimer;
     QTimer m_reconnectTimer;

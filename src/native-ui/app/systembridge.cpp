@@ -9,6 +9,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
+#include <QTimer>
 
 namespace {
 constexpr qsizetype MaxOutput = 8 * 1024 * 1024;
@@ -121,6 +122,17 @@ void SystemBridge::start(const Request &request)
     QStringList arguments = m_backendPrefixArguments;
     arguments.append(request.arguments);
     process->start(m_backendProgram, arguments);
+    const int timeoutMs = request.mutating ? 180000 : 60000;
+    QTimer::singleShot(timeoutMs, process, [this, process, request] {
+        if (m_process != process)
+            return;
+        m_errorMessage = tr("%1 timed out.").arg(request.status);
+        process->terminate();
+        QTimer::singleShot(800, process, [process] {
+            if (process->state() != QProcess::NotRunning)
+                process->kill();
+        });
+    });
     emit stateChanged();
 }
 

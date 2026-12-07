@@ -17,8 +17,9 @@
 
 namespace {
 constexpr int PollIntervalMs = 250;
-constexpr int ReconnectDelayMs = 250;
-constexpr int MaxReconnectAttempts = 8;
+constexpr int ReconnectDelayMs = 300;
+constexpr int MaxReconnectAttempts = 24;
+constexpr int SystemdFallbackAttempt = 6;
 
 QString sourceOrNative(const QString &source)
 {
@@ -177,8 +178,15 @@ void TransactionClient::onTransportError()
 {
     m_available = false;
     // No systemd to start the service for us (macOS, Windows): launch it ourselves once.
-    if (!m_daemonSpawned)
-        spawnDaemon();
+    // On systemd hosts, if the user unit did not bring up the socket after several
+    // attempts, fall back to launching the daemon directly.
+    if (!m_daemonSpawned) {
+        if (!m_systemdManaged) {
+            spawnDaemon(false);
+        } else if (m_reconnectAttempts >= SystemdFallbackAttempt && !QFileInfo::exists(m_socketPath)) {
+            spawnDaemon(true);
+        }
+    }
     if (m_reconnectAttempts >= MaxReconnectAttempts) {
         m_errorMessage = tr("OmniStore transaction service is unavailable: %1").arg(transportError());
         emit stateChanged();
@@ -186,12 +194,12 @@ void TransactionClient::onTransportError()
     scheduleReconnect();
 }
 
-void TransactionClient::spawnDaemon()
+void TransactionClient::spawnDaemon(bool fallback)
 {
     if (qEnvironmentVariableIntValue("OMNISTORE_NO_DAEMON_SPAWN") != 0)
         return;
-    if (m_systemdManaged)
-        return;  // systemd owns the service
+    if (m_systemdManaged && !fallback)
+        return;  // systemd owns the service unless fallback is triggered
     const BackendCommand command = BackendLocator::locate();
     if (!command.valid())
         return;
@@ -316,6 +324,8 @@ void TransactionClient::startNext()
     if (m_requestInFlight || m_queue.isEmpty())
         return;
     if (!transportConnected()) {
+        if (m_reconnectAttempts >= MaxReconnectAttempts)
+            m_reconnectAttempts = 0;
         reconnect();
         return;
     }

@@ -94,7 +94,7 @@ class SafeStdout:
 
 def setup_stdout_hijack():
     sys.stdout = SafeStdout(sys.stdout) # type: ignore
-    if hasattr(sys.stderr, 'reconfigure'):
+    if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(line_buffering=True, encoding='utf-8', errors='replace') # type: ignore
 
 class ResourceCoordinator:

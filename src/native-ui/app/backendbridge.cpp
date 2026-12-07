@@ -154,18 +154,21 @@ void BackendBridge::startRequest(const Request &request)
     QStringList arguments = m_backendPrefixArguments;
     arguments.append(request.arguments);
     process->start(m_backendProgram, arguments);
-    if (request.operation == Operation::InstalledUsage) {
-        QTimer::singleShot(30000, process, [this, process] {
-            if (m_process != process)
-                return;
-            m_errorMessage = tr("Installed app usage took too long to load.");
-            process->terminate();
-            QTimer::singleShot(800, process, [process] {
-                if (process->state() != QProcess::NotRunning)
-                    process->kill();
-            });
+    const int timeoutMs = request.operation == Operation::InstalledUsage
+        ? 30000
+        : (request.mutating ? 300000 : 90000);
+    QTimer::singleShot(timeoutMs, process, [this, process, request] {
+        if (m_process != process)
+            return;
+        m_errorMessage = request.operation == Operation::InstalledUsage
+            ? tr("Installed app usage took too long to load.")
+            : tr("%1 timed out.").arg(request.label);
+        process->terminate();
+        QTimer::singleShot(800, process, [process] {
+            if (process->state() != QProcess::NotRunning)
+                process->kill();
         });
-    }
+    });
     emit stateChanged();
 }
 

@@ -7,6 +7,7 @@
 #include <QJsonObject>
 #include <QProcessEnvironment>
 #include <QRegularExpression>
+#include <QTimer>
 
 namespace {
 constexpr qsizetype MaxOutput = 4 * 1024 * 1024;
@@ -116,6 +117,17 @@ void RepositoryBridge::start(Action action, const QStringList &arguments, const 
     QStringList finalArguments = m_backendPrefixArguments;
     finalArguments.append(arguments);
     process->start(m_backendProgram, finalArguments);
+    const int timeoutMs = (action == Action::Refresh) ? 60000 : 120000;
+    QTimer::singleShot(timeoutMs, process, [this, process, status] {
+        if (m_process != process)
+            return;
+        m_errorMessage = tr("%1 timed out.").arg(status);
+        process->terminate();
+        QTimer::singleShot(800, process, [process] {
+            if (process->state() != QProcess::NotRunning)
+                process->kill();
+        });
+    });
     emit stateChanged();
 }
 
