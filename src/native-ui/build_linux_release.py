@@ -116,6 +116,8 @@ def build_native(build_root: Path, meoui_source: Path, release_version: str) -> 
         "-B",
         str(native_build),
         "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_C_FLAGS=-march=x86-64 -mtune=generic",
+        "-DCMAKE_CXX_FLAGS=-march=x86-64 -mtune=generic",
         f"-DMEOUI_SOURCE_DIR={meoui_source}",
         f"-DOMNISTORE_RELEASE_VERSION={release_version}",
     ])
