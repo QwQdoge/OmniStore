@@ -32,9 +32,22 @@ MeoCard {
             type: "squircle"
             radius: 16 * MeoTheme.globalScale
             color: MeoTheme.secondaryContainer
+            clip: true
+
+            Image {
+                id: rowIcon
+                anchors.fill: parent
+                anchors.margins: 8 * MeoTheme.globalScale
+                source: backend.resolveIconSource(String(app.icon || ""))
+                asynchronous: true
+                cache: true
+                fillMode: Image.PreserveAspectFit
+                visible: source.toString().length > 0 && status === Image.Ready
+            }
 
             MeoIcon {
                 anchors.centerIn: parent
+                visible: !rowIcon.visible
                 icon: app.installed || root.installedContext ? "check_circle" : "apps"
                 size: 25 * MeoTheme.globalScale
                 color: MeoTheme.contentOnSecondaryContainer

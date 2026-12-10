@@ -12,6 +12,7 @@
 #include <QJsonArray>
 #include <QProcessEnvironment>
 #include <QTimer>
+#include <QUrl>
 #include <cmath>
 
 namespace {
@@ -852,4 +853,22 @@ void BackendBridge::clearError()
         return;
     m_errorMessage.clear();
     emit stateChanged();
+}
+
+QString BackendBridge::resolveIconSource(const QString &rawIcon) const
+{
+    const QString trimmed = rawIcon.trimmed();
+    if (trimmed.isEmpty())
+        return {};
+    if (trimmed.startsWith(QLatin1String("http://"))
+        || trimmed.startsWith(QLatin1String("https://"))
+        || trimmed.startsWith(QLatin1String("file://"))
+        || trimmed.startsWith(QLatin1String("image://"))
+        || trimmed.startsWith(QLatin1String("qrc:/"))) {
+        return trimmed;
+    }
+    if (trimmed.startsWith(QLatin1Char('/'))) {
+        return QFileInfo::exists(trimmed) ? QUrl::fromLocalFile(trimmed).toString() : QString{};
+    }
+    return QStringLiteral("image://theme/") + trimmed;
 }

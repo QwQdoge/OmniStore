@@ -75,7 +75,7 @@ Flickable {
         const variant = selectedVariant()
         return String((selectedMatches ? backend.selectedApp.version : "") || variant.version || "")
     }
-    function iconSource() { return String(app.icon || "") }
+    function iconSource() { return backend.resolveIconSource(String(app.icon || "")) }
     function installUrl() {
         const variant = selectedVariant()
         return String(variant.url || (selectedMatches ? backend.selectedApp.url : "") || "")

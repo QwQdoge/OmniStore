@@ -114,6 +114,7 @@ public:
     // Re-resolves the backend, clears the last failure and reloads the
     // read-only views. Backs the "Start backend" button.
     Q_INVOKABLE void startBackend();
+    Q_INVOKABLE QString resolveIconSource(const QString &rawIcon) const;
 
 signals:
     void stateChanged();

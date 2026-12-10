@@ -20,11 +20,14 @@ MeoCard {
     function appName() { return String(app.name || app.id || qsTr("Unknown app")) }
     function sourceName() { return String(app.primary_source || app.source || qsTr("Native")) }
     function versionText() { return String(app.version || "") }
-    function artwork() {
+    function coverSource() {
         const shots = app.screenshots || []
         if (shots.length > 0 && String(shots[0]).length > 0)
             return String(shots[0])
-        return String(app.icon || "")
+        return ""
+    }
+    function iconSource() {
+        return backend.resolveIconSource(String(app.icon || ""))
     }
 
     ColumnLayout {
@@ -43,18 +46,40 @@ MeoCard {
             }
 
             Image {
-                id: artworkImage
+                id: coverImage
                 anchors.fill: parent
-                source: root.artwork()
+                source: root.coverSource()
                 asynchronous: true
                 cache: true
                 fillMode: Image.PreserveAspectCrop
                 visible: source.toString().length > 0 && status === Image.Ready
             }
 
+            MeoShape {
+                anchors.centerIn: parent
+                visible: !coverImage.visible && iconImage.visible
+                width: root.prominent ? 72 * MeoTheme.globalScale : 56 * MeoTheme.globalScale
+                height: width
+                type: "squircle"
+                radius: 20 * MeoTheme.globalScale
+                color: MeoTheme.surfaceContainerLowest
+                clip: true
+
+                Image {
+                    id: iconImage
+                    anchors.fill: parent
+                    anchors.margins: 10 * MeoTheme.globalScale
+                    source: root.iconSource()
+                    asynchronous: true
+                    cache: true
+                    fillMode: Image.PreserveAspectFit
+                    visible: source.toString().length > 0 && status === Image.Ready
+                }
+            }
+
             MeoIcon {
                 anchors.centerIn: parent
-                visible: !artworkImage.visible
+                visible: !coverImage.visible && !iconImage.visible
                 icon: root.app.installed ? "check_circle" : "apps"
                 size: root.prominent ? 54 * MeoTheme.globalScale : 38 * MeoTheme.globalScale
                 color: MeoTheme.contentOnSecondaryContainer

@@ -19,7 +19,10 @@ Item {
         backend.browseCategory(category)
     }
 
-    Component.onCompleted: backend.loadRecommendations()
+    Component.onCompleted: {
+        if (backend.featuredApps.length === 0 && backend.trendingApps.length === 0)
+            backend.loadRecommendations()
+    }
 
     Flickable {
         anchors.fill: parent
@@ -57,14 +60,14 @@ Item {
                 columnSpacing: 10 * MeoTheme.globalScale
                 rowSpacing: 10 * MeoTheme.globalScale
 
-                MeoButton { Layout.fillWidth: true; text: qsTr("Development"); type: root.activeCategory === qsTr("Development") ? "filled" : "tonal"; icon.name: "code"; enabled: !backend.busy; onClicked: root.browseCategory("Development", qsTr("Development")) }
-                MeoButton { Layout.fillWidth: true; text: qsTr("Games"); type: root.activeCategory === qsTr("Games") ? "filled" : "tonal"; icon.name: "sports_esports"; enabled: !backend.busy; onClicked: root.browseCategory("Game", qsTr("Games")) }
-                MeoButton { Layout.fillWidth: true; text: qsTr("Internet"); type: root.activeCategory === qsTr("Internet") ? "filled" : "tonal"; icon.name: "language"; enabled: !backend.busy; onClicked: root.browseCategory("Network", qsTr("Internet")) }
-                MeoButton { Layout.fillWidth: true; text: qsTr("Media"); type: root.activeCategory === qsTr("Media") ? "filled" : "tonal"; icon.name: "play_circle"; enabled: !backend.busy; onClicked: root.browseCategory("AudioVideo", qsTr("Media")) }
-                MeoButton { Layout.fillWidth: true; text: qsTr("Office"); type: root.activeCategory === qsTr("Office") ? "filled" : "tonal"; icon.name: "description"; enabled: !backend.busy; onClicked: root.browseCategory("Office", qsTr("Office")) }
-                MeoButton { Layout.fillWidth: true; text: qsTr("Graphics"); type: root.activeCategory === qsTr("Graphics") ? "filled" : "tonal"; icon.name: "palette"; enabled: !backend.busy; onClicked: root.browseCategory("Graphics", qsTr("Graphics")) }
-                MeoButton { Layout.fillWidth: true; text: qsTr("System"); type: root.activeCategory === qsTr("System") ? "filled" : "tonal"; icon.name: "settings_applications"; enabled: !backend.busy; onClicked: root.browseCategory("System", qsTr("System")) }
-                MeoButton { Layout.fillWidth: true; text: qsTr("Utilities"); type: root.activeCategory === qsTr("Utilities") ? "filled" : "tonal"; icon.name: "build"; enabled: !backend.busy; onClicked: root.browseCategory("Utility", qsTr("Utilities")) }
+                MeoButton { Layout.fillWidth: true; text: qsTr("Development"); type: root.activeCategory === qsTr("Development") ? "filled" : "tonal"; icon.name: "code"; enabled: backend.busyOperation !== "category"; onClicked: root.browseCategory("Development", qsTr("Development")) }
+                MeoButton { Layout.fillWidth: true; text: qsTr("Games"); type: root.activeCategory === qsTr("Games") ? "filled" : "tonal"; icon.name: "sports_esports"; enabled: backend.busyOperation !== "category"; onClicked: root.browseCategory("Game", qsTr("Games")) }
+                MeoButton { Layout.fillWidth: true; text: qsTr("Internet"); type: root.activeCategory === qsTr("Internet") ? "filled" : "tonal"; icon.name: "language"; enabled: backend.busyOperation !== "category"; onClicked: root.browseCategory("Network", qsTr("Internet")) }
+                MeoButton { Layout.fillWidth: true; text: qsTr("Media"); type: root.activeCategory === qsTr("Media") ? "filled" : "tonal"; icon.name: "play_circle"; enabled: backend.busyOperation !== "category"; onClicked: root.browseCategory("AudioVideo", qsTr("Media")) }
+                MeoButton { Layout.fillWidth: true; text: qsTr("Office"); type: root.activeCategory === qsTr("Office") ? "filled" : "tonal"; icon.name: "description"; enabled: backend.busyOperation !== "category"; onClicked: root.browseCategory("Office", qsTr("Office")) }
+                MeoButton { Layout.fillWidth: true; text: qsTr("Graphics"); type: root.activeCategory === qsTr("Graphics") ? "filled" : "tonal"; icon.name: "palette"; enabled: backend.busyOperation !== "category"; onClicked: root.browseCategory("Graphics", qsTr("Graphics")) }
+                MeoButton { Layout.fillWidth: true; text: qsTr("System"); type: root.activeCategory === qsTr("System") ? "filled" : "tonal"; icon.name: "settings_applications"; enabled: backend.busyOperation !== "category"; onClicked: root.browseCategory("System", qsTr("System")) }
+                MeoButton { Layout.fillWidth: true; text: qsTr("Utilities"); type: root.activeCategory === qsTr("Utilities") ? "filled" : "tonal"; icon.name: "build"; enabled: backend.busyOperation !== "category"; onClicked: root.browseCategory("Utility", qsTr("Utilities")) }
             }
 
             MeoProgressBar {

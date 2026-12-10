@@ -26,9 +26,12 @@ Item {
     }
 
     Component.onCompleted: {
-        backend.loadRecommendations()
-        backend.loadUpdates()
-        backend.loadInstalled(false)
+        if (backend.featuredApps.length === 0 && backend.trendingApps.length === 0)
+            backend.loadRecommendations()
+        if (backend.updates.length === 0)
+            backend.loadUpdates()
+        if (backend.installedApps.length === 0)
+            backend.loadInstalled(false)
     }
 
     Flickable {

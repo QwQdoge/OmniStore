@@ -128,9 +128,21 @@ class RecommendationManager:
                     continue
                 seen.add(app_id)
                 source = entry.get("source", "Flatpak")
+                fallback_icons = {
+                    "org.mozilla.firefox": "firefox",
+                    "org.libreoffice.LibreOffice": "libreoffice-startcenter",
+                    "org.videolan.VLC": "vlc",
+                    "org.gimp.GIMP": "gimp",
+                    "org.blender.Blender": "blender",
+                    "org.kde.krita": "krita",
+                    "com.obsproject.Studio": "com.obsproject.Studio",
+                    "com.visualstudio.code": "visual-studio-code",
+                }
+                icon = entry.get("icon") or fallback_icons.get(app_id, "")
                 apps.append({"id": app_id, "name": entry.get("name", app_id),
                              "description": entry.get("description", ""), "source": source,
                              "primary_source": source, "version": "N/A", "installed": False,
+                             "icon": icon,
                              "variants": [{"id": app_id, "source": source, "version": "N/A"}],
                              "screenshots": []})
             return apps
@@ -141,7 +153,8 @@ class RecommendationManager:
 
     def _compose_recommendations(self, dynamic: Optional[Dict[str, List[Dict]]]) -> Dict[str, List[Dict]]:
         dynamic = dynamic or {}
-        return {"featured": self._featured_apps(), "trending": list(dynamic.get("trending", [])),
+        featured = list(dynamic.get("featured", [])) if dynamic.get("featured") else self._featured_apps()
+        return {"featured": featured, "trending": list(dynamic.get("trending", [])),
                 "for_you": list(dynamic.get("for_you", []))}
 
     async def _load_cache(self, include_expired: bool = False) -> Optional[Dict[str, List[Dict]]]:
@@ -277,16 +290,17 @@ class RecommendationManager:
                     item['screenshots'] = details.get('screenshots') or []
                     item['description'] = details.get('description') or item.get('description')
 
-            # Enrich first few items to ensure quality
+            # Enrich featured + first few items to ensure quality
             # Deduplication of network requests is handled internally by get_details coalescing
-            enrich_list = popular[:5] + trending[:5] + for_you[:5]
+            featured = self._featured_apps()
+            enrich_list = featured + popular[:5] + trending[:5] + for_you[:5]
             await asyncio.gather(*[_enrich_item(item) for item in enrich_list])
 
             # Deduplicate For You from others
             seen_ids = {app['id'] for app in popular + trending}
             for_you = [app for app in for_you if app['id'] not in seen_ids]
 
-            result = {"trending": trending[:15], "for_you": for_you[:15]}
+            result = {"featured": featured, "trending": trending[:15], "for_you": for_you[:15]}
 
             # Merge recommendations from other sources
             if sources:

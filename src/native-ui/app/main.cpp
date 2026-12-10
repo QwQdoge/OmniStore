@@ -10,10 +10,13 @@
 #include <QEventLoop>
 #include <QFile>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QLocale>
+#include <QPixmap>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlComponent>
+#include <QQuickImageProvider>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -26,6 +29,40 @@
 #ifndef OMNISTORE_RELEASE_VERSION
 #define OMNISTORE_RELEASE_VERSION "development"
 #endif
+
+class ThemeIconProvider final : public QQuickImageProvider
+{
+public:
+    ThemeIconProvider()
+        : QQuickImageProvider(QQuickImageProvider::Pixmap)
+    {
+    }
+
+    QPixmap requestPixmap(const QString &id, QSize *size, const QSize &requestedSize) override
+    {
+        const QString clean = id.trimmed();
+        if (clean.isEmpty())
+            return {};
+        QIcon icon = QIcon::fromTheme(clean);
+        if (icon.isNull()) {
+            const QString lower = clean.toLower();
+            icon = QIcon::fromTheme(lower);
+        }
+        if (icon.isNull() && clean.contains(QLatin1Char('.'))) {
+            const QString tail = clean.section(QLatin1Char('.'), -1).toLower();
+            icon = QIcon::fromTheme(tail);
+        }
+        if (icon.isNull())
+            return {};
+        const QSize target = requestedSize.isValid() && !requestedSize.isEmpty()
+            ? requestedSize
+            : QSize(64, 64);
+        const QPixmap pm = icon.pixmap(target);
+        if (size && !pm.isNull())
+            *size = pm.size();
+        return pm;
+    }
+};
 
 // About reads the license files the package actually installed rather than a
 // list compiled into QML; an empty result is shown as "not available".
@@ -77,6 +114,7 @@ int main(int argc, char *argv[])
     SystemBridge systemBridge;
     TransactionClient transactions;
     QQmlApplicationEngine engine;
+    engine.addImageProvider(QStringLiteral("theme"), new ThemeIconProvider());
 #ifdef OMNISTORE_MEOUI_BUILD_IMPORT_PATH
     // addImportPath prepends: the explicitly built dependency must win over
     // an older system-installed MeoUI module.

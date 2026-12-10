@@ -444,20 +444,73 @@ Window {
         content: Component { Store.TasksPage {} }
     }
 
-    MeoSideSheet {
+    Item {
         id: detailSheet
-        z: 100
-        height: root.height
-        width: Math.min(640 * MeoTheme.globalScale, root.width * 0.58)
-        isOpen: false
-        title: qsTr("App details")
-        content: Component {
-            Store.AppDetailsPane {
-                fallbackApp: root.detailFallback
-                onAiRequested: function(mode, query, candidates) { root.openAi(mode, query, candidates) }
-                onSearchRequested: function(query) {
-                    detailSheet.isOpen = false
-                    root.openSearch(query)
+        property bool isOpen: false
+        anchors.fill: parent
+        z: 105
+        visible: isOpen
+
+        Rectangle {
+            anchors.fill: parent
+            color: Qt.alpha(MeoTheme.scrim, 0.42)
+            TapHandler {
+                onTapped: detailSheet.isOpen = false
+            }
+        }
+
+        MeoCard {
+            anchors.centerIn: parent
+            width: Math.min(1040 * MeoTheme.globalScale, Math.max(320 * MeoTheme.globalScale, parent.width - 48 * MeoTheme.globalScale))
+            height: Math.min(780 * MeoTheme.globalScale, Math.max(360 * MeoTheme.globalScale, parent.height - 48 * MeoTheme.globalScale))
+            radius: MeoTheme.radiusLarge
+            elevation: 3
+            padding: 0
+
+            TapHandler {}
+
+            ColumnLayout {
+                anchors.fill: parent
+                spacing: 0
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 24 * MeoTheme.globalScale
+                    Layout.rightMargin: 16 * MeoTheme.globalScale
+                    Layout.topMargin: 16 * MeoTheme.globalScale
+                    Layout.bottomMargin: 8 * MeoTheme.globalScale
+                    spacing: 12 * MeoTheme.globalScale
+
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("App details")
+                        font.pixelSize: MeoTheme.titleLargeSize
+                        font.weight: Font.DemiBold
+                        color: MeoTheme.onSurface
+                        elide: Text.ElideRight
+                    }
+
+                    MeoIconButton {
+                        iconName: "close"
+                        accessibleName: qsTr("Close")
+                        onClicked: detailSheet.isOpen = false
+                    }
+                }
+
+                Loader {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    active: detailSheet.isOpen
+                    sourceComponent: Component {
+                        Store.AppDetailsPane {
+                            fallbackApp: root.detailFallback
+                            onAiRequested: function(mode, query, candidates) { root.openAi(mode, query, candidates) }
+                            onSearchRequested: function(query) {
+                                detailSheet.isOpen = false
+                                root.openSearch(query)
+                            }
+                        }
+                    }
                 }
             }
         }
