@@ -23,11 +23,26 @@ Flickable {
             text: qsTr("Uses the system AI connections saved in Meo Settings. OmniStore never receives your API key. Review what will be sent before each request.")
             typeRole: "body"; typeSize: "medium"; wrapMode: Text.WordWrap
         }
-        MeoButton {
-            text: qsTr("Refresh system AI connections")
-            icon.name: "refresh"; type: "tonal"
-            enabled: !accountAi.busy && !accountAi.consent.requestId
-            onClicked: accountAi.refreshConnections()
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8 * MeoTheme.globalScale
+            MeoButton {
+                text: qsTr("Refresh system AI connections")
+                icon.name: "refresh"; type: "tonal"
+                enabled: !accountAi.busy && !accountAi.consent.requestId
+                onClicked: accountAi.refreshConnections()
+            }
+            MeoButton {
+                text: qsTr("Open in Meo AI")
+                icon.name: "open_in_new"; type: "outlined"
+                onClicked: {
+                    const q = root.query.trim()
+                    const prompt = q.length > 0
+                        ? qsTr("Help me find or evaluate MeoArch packages for: %1").arg(q)
+                        : qsTr("Help me discover or manage apps in OmniStore.")
+                    Qt.openUrlExternally("meoai://ask?prompt=" + encodeURIComponent(prompt))
+                }
+            }
         }
         Repeater {
             model: accountAi.connections

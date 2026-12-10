@@ -214,6 +214,17 @@ Window {
     }
 
     Component {
+        id: aiAction
+        MeoIconButton {
+            icon.name: "auto_awesome"
+            type: "tonal"
+            visible: !root.overlaySheetOpen
+            toolTipText: qsTr("Ask Meo AI")
+            onClicked: root.openAi("daily", "", [])
+        }
+    }
+
+    Component {
         id: tasksAction
         MeoIconButton {
             icon.name: transactions.busy ? "sync" : "download"
@@ -278,7 +289,7 @@ Window {
         sidebarFooter: sidebarSettings
         showSearch: false
         showTopAppBarOnExpanded: true
-        topAppBarActions: [searchAction, tasksAction, overflowAction]
+        topAppBarActions: [searchAction, aiAction, tasksAction, overflowAction]
         onCurrentIndexChanged: root.navigationIndex = currentIndex
         // showBackButton/backRequested come from newer MeoUI; against an older
         // installed MeoUI the arrow is simply absent (the shortcut still works).
