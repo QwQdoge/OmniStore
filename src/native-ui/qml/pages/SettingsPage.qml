@@ -98,7 +98,16 @@ Item {
     }
 
     readonly property var cacheChoicesMb: [0, 1024, 2048, 5120]
+    readonly property var updateIntervalHours: [1, 6, 12, 24]
+    readonly property var searchResultLimits: [50, 100, 200]
+    readonly property var logLevels: ["INFO", "WARNING", "DEBUG"]
     property bool meoSettingsMissing: false
+
+    function configValue(section, key, fallback) {
+        const cfg = backend.config || ({})
+        const group = cfg[section] || ({})
+        return group[key] === undefined ? fallback : group[key]
+    }
 
     function preference(key, fallback) {
         const prefs = backend.appPreferences || ({})
@@ -108,7 +117,29 @@ Item {
     function updatePreferenceRows() {
         const limit = Number(root.preference("cacheLimitMb", 0))
         const index = root.cacheChoicesMb.indexOf(limit)
+        const interval = Number(root.configValue("updates", "check_interval_hours", 1))
+        const intervalIndex = root.updateIntervalHours.indexOf(interval)
         return [{
+            "title": qsTr("Update check frequency"),
+            "subtitle": qsTr("How often OmniStore checks enabled sources for available updates."),
+            "leadingIcon": "schedule",
+            "trailingKind": "segmented",
+            "segmentedModel": [qsTr("1h"), qsTr("6h"), qsTr("12h"), qsTr("24h")],
+            "currentIndex": Math.max(0, intervalIndex),
+            "enabled": !backend.busy,
+            "onOptionSelected": function(optionIndex) {
+                backend.saveConfigValue("updates", "check_interval_hours", root.updateIntervalHours[optionIndex])
+            }
+        }, {
+            "title": qsTr("Include AUR packages in Update All"),
+            "subtitle": qsTr("Also check and update installed AUR packages when running Update All."),
+            "leadingIcon": "extension",
+            "trailingKind": "switch",
+            "checked": !!root.configValue("updates", "include_aur_in_update_all", true),
+            "enabled": !backend.busy,
+            "interactive": true,
+            "onToggled": function(value) { backend.saveConfigValue("updates", "include_aur_in_update_all", value) }
+        }, {
             "title": qsTr("Update Flatpak apps automatically"),
             "subtitle": qsTr("Installs updates for apps you installed for your own account in the background. System packages always need your authorization."),
             "leadingIcon": "update",
@@ -130,6 +161,44 @@ Item {
             "onOptionSelected": function(optionIndex) {
                 backend.setAppPreference("cacheLimitMb", root.cacheChoicesMb[optionIndex])
             }
+        }]
+    }
+
+    function advancedConfigRows() {
+        const maxResults = Number(root.configValue("search", "max_results", 100))
+        const maxResultsIndex = root.searchResultLimits.indexOf(maxResults)
+        const level = String(root.configValue("logging", "level", "INFO")).toUpperCase()
+        const levelIndex = root.logLevels.indexOf(level)
+        return [{
+            "title": qsTr("Maximum search results"),
+            "subtitle": qsTr("Limit how many packages are returned per search query."),
+            "leadingIcon": "manage_search",
+            "trailingKind": "segmented",
+            "segmentedModel": ["50", "100", "200"],
+            "currentIndex": maxResultsIndex >= 0 ? maxResultsIndex : 1,
+            "enabled": !backend.busy,
+            "onOptionSelected": function(optionIndex) {
+                backend.saveConfigValue("search", "max_results", root.searchResultLimits[optionIndex])
+            }
+        }, {
+            "title": qsTr("Diagnostic log level"),
+            "subtitle": qsTr("Control how much detail OmniStore writes to its task and backend logs."),
+            "leadingIcon": "bug_report",
+            "trailingKind": "segmented",
+            "segmentedModel": [qsTr("Info"), qsTr("Warning"), qsTr("Debug")],
+            "currentIndex": levelIndex >= 0 ? levelIndex : 0,
+            "enabled": !backend.busy,
+            "onOptionSelected": function(optionIndex) {
+                backend.saveConfigValue("logging", "level", root.logLevels[optionIndex])
+            }
+        }, {
+            "title": qsTr("Rebuild installed app index"),
+            "subtitle": qsTr("Clear the cached installed-app list and rescan all enabled sources."),
+            "leadingIcon": "cached",
+            "trailingKind": "navigation",
+            "enabled": !backend.busy,
+            "interactive": true,
+            "action": function() { backend.loadInstalled(true) }
         }]
     }
 
@@ -706,6 +775,13 @@ Item {
 
                             MeoSettingsGroup {
                                 Layout.fillWidth: true
+                                title: qsTr("Behavior & diagnostics")
+                                subtitle: qsTr("Saved directly to OmniStore configuration.")
+                                model: root.advancedConfigRows()
+                            }
+
+                            MeoSettingsGroup {
+                                Layout.fillWidth: true
                                 title: qsTr("Storage")
                                 subtitle: qsTr("Values are read from the current system at runtime.")
                                 model: root.storageRows()
@@ -757,6 +833,10 @@ Item {
         onConfirmed: {
             accountAi.resetFeatures()
             root.themePreferenceSelected("system")
+            systemBridge.taskNotifications = true
+            backend.setAppPreference("autoUpdate", false)
+            backend.setAppPreference("notifyUpdates", true)
+            backend.setAppPreference("cacheLimitMb", 0)
         }
     }
 

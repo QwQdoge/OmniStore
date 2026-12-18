@@ -96,6 +96,7 @@ public:
     // key: autoUpdate | notifyUpdates (bool) or cacheLimitMb (int); applied by the backend.
     Q_INVOKABLE void setAppPreference(const QString &key, const QVariant &value);
     Q_INVOKABLE void loadConfig();
+    Q_INVOKABLE void saveConfigValue(const QString &section, const QString &key, const QVariant &value);
     Q_INVOKABLE void loadStorageInfo();
     Q_INVOKABLE void loadDetails(const QString &appId, const QString &source = {});
 
@@ -162,6 +163,7 @@ private:
         PluginToggle,
         BottleListed,
         AppPrefsSet,
+        ConfigSet,
         CatalogAdd,
     };
 

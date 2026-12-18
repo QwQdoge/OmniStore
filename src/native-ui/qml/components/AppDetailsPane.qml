@@ -269,6 +269,14 @@ Flickable {
                 onClicked: backend.launchApp(root.packageIdentity(), root.sourceName())
             }
             MeoButton {
+                visible: !!root.selectedInstalled && systemBridge.canOpenMeoSettings
+                text: qsTr("App settings")
+                type: "tonal"
+                icon.name: "settings_applications"
+                enabled: !backend.busy
+                onClicked: systemBridge.openAppInMeoSettings(root.packageIdentity(), root.appName(), "info")
+            }
+            MeoButton {
                 visible: !!root.selectedInstalled
                 text: qsTr("Open folder")
                 type: "tonal"

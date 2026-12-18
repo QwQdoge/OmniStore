@@ -10,6 +10,8 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QUrl>
+#include <QUrlQuery>
 
 namespace {
 constexpr qsizetype MaxOutput = 8 * 1024 * 1024;
@@ -418,4 +420,26 @@ bool SystemBridge::openMeoSettings(const QString &route)
     if (program.isEmpty() || !valid.match(route).hasMatch())
         return false;
     return QProcess::startDetached(program, {QStringLiteral("--route"), route});
+}
+
+bool SystemBridge::openAppInMeoSettings(const QString &appId, const QString &appName, const QString &section)
+{
+    const QString program = QStandardPaths::findExecutable(QStringLiteral("meo-settings"));
+    const QString cleanId = appId.trimmed();
+    const QString cleanName = appName.trimmed();
+    if (program.isEmpty() || (cleanId.isEmpty() && cleanName.isEmpty()))
+        return false;
+    QUrl deepLink;
+    deepLink.setScheme(QStringLiteral("meosettings"));
+    deepLink.setHost(QStringLiteral("applications"));
+    QUrlQuery query;
+    if (!cleanId.isEmpty())
+        query.addQueryItem(QStringLiteral("appId"), cleanId);
+    if (!cleanName.isEmpty())
+        query.addQueryItem(QStringLiteral("appName"), cleanName);
+    const QString cleanSection = (section == QLatin1String("config") || section == QLatin1String("settings"))
+        ? QStringLiteral("config") : QStringLiteral("info");
+    query.addQueryItem(QStringLiteral("section"), cleanSection);
+    deepLink.setQuery(query);
+    return QProcess::startDetached(program, {deepLink.toString()});
 }

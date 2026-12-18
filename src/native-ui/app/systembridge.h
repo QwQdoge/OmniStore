@@ -33,6 +33,10 @@ public:
     Q_INVOKABLE bool notify(const QString &title, const QString &body);
     // Open a Meo Settings route (for example "notifications"). False when it cannot be started.
     Q_INVOKABLE bool openMeoSettings(const QString &route);
+    // Open an installed application's details/permissions page in Meo Settings.
+    Q_INVOKABLE bool openAppInMeoSettings(const QString &appId,
+                                          const QString &appName = QString(),
+                                          const QString &section = QStringLiteral("info"));
     QString statusMessage() const { return m_statusMessage; }
     QString errorMessage() const { return m_errorMessage; }
     QVariantMap channelState() const { return m_channelState; }

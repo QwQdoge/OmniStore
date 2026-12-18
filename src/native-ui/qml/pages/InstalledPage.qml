@@ -8,6 +8,9 @@ import OmniStore.Native 1.0 as Store
 Item {
     id: root
     signal detailsRequested(var app)
+    property string filterText: ""
+    property string selectedSource: "all"
+    property string sortMode: "name" // "name" | "size"
     readonly property bool usageAvailable: backend.installedUsage.schema === "org.meo.omnistore.installed-usage"
 
     function formatBytes(bytes) {
@@ -21,11 +24,81 @@ Item {
         return value.toLocaleString(Qt.locale(), "f", unit === 0 ? 0 : 1) + " " + units[unit]
     }
 
+    function sizeBytesFor(app) {
+        if (!app)
+            return 0
+        const direct = Number(app.disk_size || 0)
+        if (Number.isFinite(direct) && direct > 0)
+            return direct
+        const raw = String(app.installed_size || "").trim()
+        const match = /^([0-9]+(?:\.[0-9]+)?)\s*([KMGTP]?i?B)$/i.exec(raw)
+        if (!match)
+            return 0
+        const amount = Number(match[1])
+        const unit = match[2].toUpperCase()
+        if (unit === "KB" || unit === "KIB") return amount * 1024
+        if (unit === "MB" || unit === "MIB") return amount * 1024 * 1024
+        if (unit === "GB" || unit === "GIB") return amount * 1024 * 1024 * 1024
+        if (unit === "TB" || unit === "TIB") return amount * 1024 * 1024 * 1024 * 1024
+        return amount
+    }
+
+    function appSourceLabel(app) {
+        return String((app && (app.primary_source || app.source)) || qsTr("Other"))
+    }
+
+    readonly property var sourceFilters: {
+        const counts = {}
+        const list = backend.installedApps || []
+        for (let i = 0; i < list.length; ++i) {
+            const src = appSourceLabel(list[i])
+            counts[src] = (counts[src] || 0) + 1
+        }
+        const entries = [{ "id": "all", "label": qsTr("All (%1)").arg(list.length) }]
+        const names = Object.keys(counts).sort()
+        for (let i = 0; i < names.length; ++i)
+            entries.push({ "id": names[i], "label": qsTr("%1 (%2)").arg(names[i]).arg(counts[names[i]]) })
+        return entries
+    }
+
+    readonly property var filteredApps: {
+        const list = backend.installedApps || []
+        const query = root.filterText.trim().toLocaleLowerCase()
+        const srcFilter = root.selectedSource
+        const out = []
+        for (let i = 0; i < list.length; ++i) {
+            const app = list[i]
+            if (srcFilter !== "all" && appSourceLabel(app) !== srcFilter)
+                continue
+            if (query.length > 0) {
+                const haystack = [
+                    String(app.name || ""),
+                    String(app.id || ""),
+                    String(app.description || ""),
+                    appSourceLabel(app)
+                ].join(" ").toLocaleLowerCase()
+                if (haystack.indexOf(query) < 0)
+                    continue
+            }
+            out.push(app)
+        }
+        if (root.sortMode === "size") {
+            out.sort(function(a, b) {
+                const diff = root.sizeBytesFor(b) - root.sizeBytesFor(a)
+                if (diff !== 0) return diff
+                return String(a.name || a.id || "").localeCompare(String(b.name || b.id || ""))
+            })
+        } else {
+            out.sort(function(a, b) {
+                return String(a.name || a.id || "").localeCompare(String(b.name || b.id || ""))
+            })
+        }
+        return out
+    }
+
     Component.onCompleted: {
         if (backend.installedApps.length === 0)
             backend.loadInstalled(false)
-        else
-            backend.loadInstalledUsage()
     }
 
     ColumnLayout {
@@ -38,7 +111,7 @@ Item {
             Store.PageHeading {
                 Layout.fillWidth: true
                 title: qsTr("Installed")
-                subtitle: qsTr("Apps detected through the enabled sources. Uninstall and launch actions still use the existing OmniStore backend.")
+                subtitle: qsTr("Manage installed applications across your enabled sources.")
                 icon: "apps"
             }
             MeoButton {
@@ -97,6 +170,45 @@ Item {
             }
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+            visible: backend.installedApps.length > 0
+            spacing: 10 * MeoTheme.globalScale
+
+            MeoTextField {
+                id: filterField
+                Layout.fillWidth: true
+                placeholder: qsTr("Filter installed apps by name, package, or description")
+                leadingIcon: "search"
+                text: root.filterText
+                onTextChanged: root.filterText = text
+            }
+
+            MeoSegmentedButtons {
+                model: [qsTr("Name"), qsTr("Size")]
+                currentIndex: root.sortMode === "size" ? 1 : 0
+                onSelected: function(index) {
+                    root.sortMode = index === 1 ? "size" : "name"
+                }
+            }
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            visible: backend.installedApps.length > 0 && root.sourceFilters.length > 2
+            spacing: 8 * MeoTheme.globalScale
+
+            Repeater {
+                model: root.sourceFilters
+                delegate: MeoFilterChip {
+                    required property var modelData
+                    label: modelData.label
+                    selected: root.selectedSource === modelData.id
+                    onClicked: root.selectedSource = modelData.id
+                }
+            }
+        }
+
         Store.LoadStateBanner {
             Layout.fillWidth: true
             hasData: backend.installedApps.length > 0
@@ -106,10 +218,10 @@ Item {
         ListView {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: backend.installedApps.length > 0
+            visible: root.filteredApps.length > 0
             clip: true
             spacing: 8 * MeoTheme.globalScale
-            model: backend.installedApps
+            model: root.filteredApps
             boundsBehavior: Flickable.StopAtBounds
 
             delegate: Store.AppRow {
@@ -118,6 +230,21 @@ Item {
                 app: modelData
                 installedContext: true
                 onDetailsRequested: function(app) { root.detailsRequested(app) }
+            }
+        }
+
+        MeoEmptyState {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: backend.installedApps.length > 0 && root.filteredApps.length === 0
+            icon: "filter_list_off"
+            title: qsTr("No matching installed apps")
+            description: qsTr("Try a different search term or reset the source filter.")
+            actionText: qsTr("Clear filters")
+            onActionClicked: {
+                filterField.text = ""
+                root.filterText = ""
+                root.selectedSource = "all"
             }
         }
 

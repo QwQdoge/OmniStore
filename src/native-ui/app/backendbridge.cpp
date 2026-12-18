@@ -11,6 +11,7 @@
 #include <QJsonObject>
 #include <QJsonArray>
 #include <QProcessEnvironment>
+#include <QRegularExpression>
 #include <QTimer>
 #include <QUrl>
 #include <cmath>
@@ -18,6 +19,57 @@
 namespace {
 constexpr qsizetype MaxTaskLog = 256 * 1024;
 constexpr qsizetype MaxJsonLine = 16 * 1024 * 1024;
+
+qint64 parseHumanSizeBytes(const QString &raw)
+{
+    static const QRegularExpression expr(
+        QStringLiteral("^\\s*([0-9]+(?:\\.[0-9]+)?)\\s*([KMGTP]?i?B)\\s*$"),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto match = expr.match(raw);
+    if (!match.hasMatch())
+        return 0;
+    const double number = match.captured(1).toDouble();
+    const QString unit = match.captured(2).toUpper();
+    double multiplier = 1.0;
+    if (unit == QLatin1String("KB") || unit == QLatin1String("KIB")) multiplier = 1024.0;
+    else if (unit == QLatin1String("MB") || unit == QLatin1String("MIB")) multiplier = 1024.0 * 1024.0;
+    else if (unit == QLatin1String("GB") || unit == QLatin1String("GIB")) multiplier = 1024.0 * 1024.0 * 1024.0;
+    else if (unit == QLatin1String("TB") || unit == QLatin1String("TIB")) multiplier = 1024.0 * 1024.0 * 1024.0 * 1024.0;
+    return static_cast<qint64>(std::llround(number * multiplier));
+}
+
+QVariantMap summarizeInstalledUsage(const QVariantList &apps)
+{
+    qint64 knownBytes = 0;
+    int unknownCount = 0;
+    QSet<QString> sources;
+    for (const QVariant &entry : apps) {
+        const QVariantMap app = entry.toMap();
+        const QString source = app.value(QStringLiteral("primary_source"),
+                                         app.value(QStringLiteral("source"))).toString().trimmed();
+        if (!source.isEmpty())
+            sources.insert(source);
+        qint64 bytes = app.value(QStringLiteral("disk_size")).toLongLong();
+        if (bytes <= 0)
+            bytes = parseHumanSizeBytes(app.value(QStringLiteral("installed_size")).toString());
+        if (bytes > 0)
+            knownBytes += bytes;
+        else
+            ++unknownCount;
+    }
+    QVariantList sourceList;
+    for (const QString &s : sources)
+        sourceList.append(s);
+    return {
+        {QStringLiteral("schema"), QStringLiteral("org.meo.omnistore.installed-usage")},
+        {QStringLiteral("version"), 1},
+        {QStringLiteral("status"), QStringLiteral("success")},
+        {QStringLiteral("applicationCount"), apps.size()},
+        {QStringLiteral("knownSizeBytes"), knownBytes},
+        {QStringLiteral("unknownSizeCount"), unknownCount},
+        {QStringLiteral("sources"), sourceList},
+    };
+}
 
 QString sourceOrNative(const QString &source)
 {
@@ -376,21 +428,20 @@ void BackendBridge::applyResponse(Operation operation)
         break;
     case Operation::Installed:
         m_installedApps = asList(payload);
+        m_installedUsage = summarizeInstalledUsage(m_installedApps);
+        emit usageChanged();
         break;
     case Operation::InstalledUsage: {
         const QVariantMap snapshot = asMap(payload);
-        if (snapshot.value(QStringLiteral("schema")).toString() != QStringLiteral("org.meo.omnistore.installed-usage") ||
-            !boundedWholeNumber(snapshot.value(QStringLiteral("version")), 1) ||
-            snapshot.value(QStringLiteral("version")).toInt() != 1 ||
-            snapshot.value(QStringLiteral("status")).toString() != QStringLiteral("success") ||
-            !boundedWholeNumber(snapshot.value(QStringLiteral("applicationCount")), 1000000) ||
-            !boundedWholeNumber(snapshot.value(QStringLiteral("knownSizeBytes")), 9007199254740991.0) ||
-            !boundedWholeNumber(snapshot.value(QStringLiteral("unknownSizeCount")), 1000000) ||
-            snapshot.value(QStringLiteral("unknownSizeCount")).toLongLong() > snapshot.value(QStringLiteral("applicationCount")).toLongLong() ||
-            snapshot.value(QStringLiteral("sources")).metaType().id() != QMetaType::QVariantList) {
-            m_installedUsage.clear();
-            m_errorMessage = tr("The installed usage information was not in the expected format.");
-        } else {
+        if (snapshot.value(QStringLiteral("schema")).toString() == QStringLiteral("org.meo.omnistore.installed-usage") &&
+            boundedWholeNumber(snapshot.value(QStringLiteral("version")), 1) &&
+            snapshot.value(QStringLiteral("version")).toInt() == 1 &&
+            snapshot.value(QStringLiteral("status")).toString() == QStringLiteral("success") &&
+            boundedWholeNumber(snapshot.value(QStringLiteral("applicationCount")), 1000000) &&
+            boundedWholeNumber(snapshot.value(QStringLiteral("knownSizeBytes")), 9007199254740991.0) &&
+            boundedWholeNumber(snapshot.value(QStringLiteral("unknownSizeCount")), 1000000) &&
+            snapshot.value(QStringLiteral("unknownSizeCount")).toLongLong() <= snapshot.value(QStringLiteral("applicationCount")).toLongLong() &&
+            snapshot.value(QStringLiteral("sources")).metaType().id() == QMetaType::QVariantList) {
             m_installedUsage = snapshot;
         }
         break;
@@ -544,6 +595,8 @@ void BackendBridge::finishProcess(int exitCode, QProcess::ExitStatus exitStatus)
         } else if (finished.operation == Operation::AppPrefsSet) {
             enqueueRead(Operation::AppPrefs, tr("preferences"),
                         {QStringLiteral("--app-preferences")});
+        } else if (finished.operation == Operation::ConfigSet) {
+            loadConfig();
         } else if (finished.operation == Operation::BottleListed) {
             enqueueRead(Operation::Bottles, tr("Windows app containers"),
                         {QStringLiteral("--bottles-status"), QStringLiteral("--json")});
@@ -614,6 +667,7 @@ QString BackendBridge::operationName(Operation operation)
     case Operation::PluginToggle: return QStringLiteral("plugin-toggle");
     case Operation::BottleListed: return QStringLiteral("bottle-listed");
     case Operation::AppPrefsSet: return QStringLiteral("preferences-set");
+    case Operation::ConfigSet: return QStringLiteral("config-set");
     case Operation::CatalogAdd: return QStringLiteral("catalog-add");
     default: return QStringLiteral("idle");
     }
@@ -661,14 +715,15 @@ void BackendBridge::loadInstalled(bool forceRefresh)
     if (forceRefresh)
         arguments.insert(1, QStringLiteral("--force-refresh"));
     enqueueRead(Operation::Installed, tr("installed apps"), arguments);
-    loadInstalledUsage();
 }
 
 void BackendBridge::loadInstalledUsage()
 {
-    m_installedUsage.clear();
-    emit usageChanged();
-    emit dataChanged();
+    if (!m_installedApps.isEmpty() && m_installedUsage.isEmpty()) {
+        m_installedUsage = summarizeInstalledUsage(m_installedApps);
+        emit usageChanged();
+        emit dataChanged();
+    }
     enqueueRead(Operation::InstalledUsage, tr("installed app usage"),
                 {QStringLiteral("--export-installed-usage")});
 }
@@ -689,6 +744,25 @@ void BackendBridge::loadConfig()
 {
     enqueueRead(Operation::Config, tr("settings"),
                 {QStringLiteral("--get-config"), QStringLiteral("--json")});
+}
+
+void BackendBridge::saveConfigValue(const QString &section, const QString &key, const QVariant &value)
+{
+    const QString cleanSection = section.trimmed();
+    const QString cleanKey = key.trimmed();
+    if (cleanSection.isEmpty() || cleanKey.isEmpty())
+        return;
+    QVariantMap nextConfig = m_config;
+    QVariantMap sectionMap = nextConfig.value(cleanSection).toMap();
+    sectionMap.insert(cleanKey, value);
+    nextConfig.insert(cleanSection, sectionMap);
+    m_config = nextConfig;
+    emit configChanged();
+    emit dataChanged();
+
+    const QByteArray payload = QJsonDocument::fromVariant(nextConfig).toJson(QJsonDocument::Compact);
+    startMutation(Operation::ConfigSet, tr("save setting %1").arg(cleanKey),
+                  {QStringLiteral("--set-config"), QString::fromUtf8(payload)});
 }
 
 void BackendBridge::loadStorageInfo()
