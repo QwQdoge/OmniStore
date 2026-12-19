@@ -122,6 +122,14 @@ MeoCard {
                 onClicked: removeDialog.open()
             }
             MeoIconButton {
+                visible: (root.app.installed || root.installedContext) && systemBridge.canOpenMeoSettings
+                icon.name: "tune"
+                type: "standard"
+                toolTipText: qsTr("Edit configuration")
+                enabled: !backend.busy
+                onClicked: systemBridge.openAppInMeoSettings(root.appId(), root.appName(), "config")
+            }
+            MeoIconButton {
                 icon.name: "chevron_right"
                 type: "standard"
                 toolTipText: qsTr("App details")

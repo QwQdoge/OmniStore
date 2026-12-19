@@ -270,6 +270,14 @@ Flickable {
             }
             MeoButton {
                 visible: !!root.selectedInstalled && systemBridge.canOpenMeoSettings
+                text: qsTr("Edit config")
+                type: "tonal"
+                icon.name: "tune"
+                enabled: !backend.busy
+                onClicked: systemBridge.openAppInMeoSettings(root.packageIdentity(), root.appName(), "config")
+            }
+            MeoButton {
+                visible: !!root.selectedInstalled && systemBridge.canOpenMeoSettings
                 text: qsTr("App settings")
                 type: "tonal"
                 icon.name: "settings_applications"
