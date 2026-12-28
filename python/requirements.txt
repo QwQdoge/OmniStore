@@ -1,8 +1,8 @@
 # --- 核心后端 ---
-fastapi==0.165.0
+fastapi==0.168.5
 uvicorn[standard]==0.54.0
 websockets==17.4
-python-multipart==0.0.34
+python-multipart==0.0.37
 
 # --- 异步网络与并发 ---
 aiohttp==3.14.5
@@ -10,17 +10,17 @@ httpx==0.29.0
 
 # --- 系统与工具 ---
 psutil==7.2.2
-PyYAML==6.0.4
+PyYAML==6.0.5
 packaging==26.4
-lxml==6.2.0
+lxml==6.2.1
 
 # --- 基础工具 ---
 requests==2.34.2
 rich==15.0.0
 
-# --- GUI ---  
-PySide6==6.12.0
-materialyoucolor==3.1.0
+# --- GUI ---
+PySide6==6.12.1
+materialyoucolor==3.1.2
 
 # --- 测试 ---
 pytest==9.2.0
