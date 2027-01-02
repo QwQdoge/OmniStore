@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtCore
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import MeoUI 1.0
 import OmniStore.Native 1.0 as Store
 
